@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/napuu/gpsp-bot/internal/config"
@@ -39,6 +40,43 @@ type Response struct {
 type Message struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+}
+
+// UnmarshalJSON accepts content either as a plain string or as an array of
+// content parts ([{"type":"text","text":"..."}]), which Mistral may return.
+func (m *Message) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Role    string          `json:"role"`
+		Content json.RawMessage `json:"content"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+
+	m.Role = raw.Role
+
+	var content string
+	if err := json.Unmarshal(raw.Content, &content); err == nil {
+		m.Content = content
+		return nil
+	}
+
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal(raw.Content, &parts); err != nil {
+		return err
+	}
+
+	var sb strings.Builder
+	for _, part := range parts {
+		if part.Type == "" || part.Type == "text" {
+			sb.WriteString(part.Text)
+		}
+	}
+	m.Content = sb.String()
+	return nil
 }
 
 func ParseCutArgs(msg string) (float64, float64, error) {
@@ -156,13 +194,20 @@ func GetNegation(input string) string {
 		Post("https://api.mistral.ai/v1/chat/completions")
 
 	if err != nil {
-		log.Fatal(err)
+		log.Printf("GetNegation request failed: %v", err)
+		return "Hyvä prompti..."
+	}
+
+	if resp.IsError() {
+		log.Printf("GetNegation Mistral API error: %s", resp.String())
+		return "Hyvä prompti..."
 	}
 
 	var response Response
 	err = json.Unmarshal(resp.Body(), &response)
 	if err != nil {
-		log.Fatal(err)
+		log.Printf("GetNegation response parse failed: %v", err)
+		return "Hyvä prompti..."
 	}
 
 	if len(response.Choices) > 0 {
