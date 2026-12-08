@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"time"
 
 	dg "github.com/bwmarrin/discordgo"
@@ -72,7 +73,7 @@ type Context struct {
 	// dominate the message.
 	disableWebPreview bool
 
-	doneTyping         chan struct{}
+	stopTyping         context.CancelFunc
 	gotDubz            bool
 	gotHyvaSuomi       bool
 	dubzNegation       chan string

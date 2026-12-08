@@ -17,9 +17,8 @@ type EndOfChainHandler struct{}
 
 func (h *EndOfChainHandler) Execute(m *Context) {
 	slog.Debug("Entering EndOfChainHandler")
-	if m.doneTyping != nil {
-		slog.Debug("Closing doneTyping channel")
-		close(m.doneTyping)
+	if m.stopTyping != nil {
+		m.stopTyping()
 	}
 	if m.action == DownloadVideo {
 		utils.CleanupTmpDir(config.FromEnv().YTDLP_TMP_DIR)

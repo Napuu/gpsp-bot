@@ -71,7 +71,9 @@ func (r *TuplillaResponseHandler) Execute(m *Context) {
 			msg, _ := m.DiscordSession.ChannelMessageSendReply(m.chatId, msgContent, message)
 
 			// The reply above aborts the typing
-			m.SendTyping()
+			if err := m.DiscordSession.ChannelTyping(m.chatId); err != nil {
+				slog.Warn("Failed to send chat action", "error", err)
+			}
 
 			time.Sleep(2 * time.Second)
 
