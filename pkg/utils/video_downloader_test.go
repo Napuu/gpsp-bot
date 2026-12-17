@@ -240,9 +240,9 @@ func TestIsValidVideoFile(t *testing.T) {
 				filePath = filepath.Join(os.TempDir(), "definitely-does-not-exist-xyz123.mp4")
 			}
 
-			result := isValidVideoFile(filePath)
+			result := IsValidVideoFile(filePath)
 			if result != tt.expected {
-				t.Errorf("%s: isValidVideoFile() = %v, expected %v", tt.description, result, tt.expected)
+				t.Errorf("%s: IsValidVideoFile() = %v, expected %v", tt.description, result, tt.expected)
 			}
 		})
 	}

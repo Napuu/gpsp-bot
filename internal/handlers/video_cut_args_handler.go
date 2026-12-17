@@ -11,31 +11,34 @@ type VideoCutArgsHandler struct {
 	next ContextHandler
 }
 
+type videoCutResult struct {
+	start, duration float64
+	err             error
+}
+
 func (u *VideoCutArgsHandler) Execute(m *Context) {
 	slog.Debug("Entering VideoCutArgsHandler")
-	leftover := strings.Replace(m.parsedText, m.url, "", 1)
-
-	m.startSeconds = make(chan float64)
-	m.durationSeconds = make(chan float64)
-
-	MIN_LEFTOVER_LEN_TO_CONSIDER := 2
-	m.cutVideoArgsParsed = make(chan bool)
-	go func() {
-		if m.action == DownloadVideo && len(leftover) > MIN_LEFTOVER_LEN_TO_CONSIDER {
-			startSeconds, durationSeconds, err := utils.ParseCutArgs(leftover)
-			if err != nil {
-				slog.Error(err.Error())
-				m.cutVideoArgsParsed <- false
-			} else {
-				m.cutVideoArgsParsed <- true
-				m.startSeconds <- startSeconds
-				m.durationSeconds <- durationSeconds
+	if m.action == DownloadVideo && m.url != "" {
+		// Remove the entire link token, including Discord brackets or a
+		// fragment that the URL extractor may have left behind.
+		fields := strings.Fields(m.parsedText)
+		for i, field := range fields {
+			if strings.Contains(field, m.url) {
+				fields = append(fields[:i], fields[i+1:]...)
+				break
 			}
-		} else {
-			m.cutVideoArgsParsed <- false
 		}
-	}()
-
+		if len(fields) > 0 {
+			args := strings.Join(fields, " ")
+			// Overlap the optional Mistral request with the download.
+			result := make(chan videoCutResult, 1)
+			m.videoCut = result
+			go func() {
+				start, duration, err := utils.ParseCutArgs(args)
+				result <- videoCutResult{start, duration, err}
+			}()
+		}
+	}
 	u.next.Execute(m)
 }
 

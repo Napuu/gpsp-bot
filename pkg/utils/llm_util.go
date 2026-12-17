@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/napuu/gpsp-bot/internal/config"
@@ -79,12 +80,12 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func ParseCutArgs(msg string) (float64, float64, error) {
-	if len(msg) <= 3 {
-		return 0, 0, nil
+func parseCutWithMistral(msg string) (float64, float64, error) {
+	token := config.FromEnv().MISTRAL_TOKEN
+	if token == "" {
+		return 0, 0, fmt.Errorf("unrecognized trim and MISTRAL_TOKEN is unset")
 	}
-
-	client := resty.New()
+	client := resty.New().SetTimeout(15 * time.Second)
 
 	requestPayload := map[string]any{
 		"response_format": map[string]any{
@@ -96,9 +97,10 @@ func ParseCutArgs(msg string) (float64, float64, error) {
 				"content": `You must return a JSON object containing the cut times.
 				Cut video with subsecond level accuracy. Instructions are likely in English or Finnish.
 				Provide a JSON with properties: start_minutes, start_seconds, duration_minutes, duration_seconds.
+				If no clear trim was requested, return {}.
 				Some examples:
 				* 1m33s- => {"start_minutes": 1, "start_seconds": 33, "duration_minutes": 0, "duration_seconds": 0}
-				* 20s-45s- => {"start_minutes": 0, "start_seconds": 20, "duration_minutes": 0, "duration_seconds": 25}
+				* 20s-45s => {"start_minutes": 0, "start_seconds": 20, "duration_minutes": 0, "duration_seconds": 25}
 				* vikat 2m34s => {"start_minutes": -2, "start_seconds": -34, "duration_minutes": 0, "duration_seconds": 0}
 				* ekat 6m8s => {"start_minutes": 0, "start_seconds": 0, "duration_minutes": 6, "duration_seconds": 8}
 				* 1m3.5s- => {"start_minutes": 1, "start_seconds": 3.5, "duration_minutes": 0, "duration_seconds": 0}
@@ -112,7 +114,7 @@ func ParseCutArgs(msg string) (float64, float64, error) {
 
 	resp, err := client.R().
 		SetHeader("Content-Type", "application/json").
-		SetHeader("Authorization", fmt.Sprintf("Bearer %s", config.FromEnv().MISTRAL_TOKEN)).
+		SetHeader("Authorization", fmt.Sprintf("Bearer %s", token)).
 		SetBody(requestPayload).
 		Post("https://api.mistral.ai/v1/chat/completions")
 
@@ -140,14 +142,10 @@ func ParseCutArgs(msg string) (float64, float64, error) {
 		return 0, 0, err
 	}
 
-	// Calculate start and duration in seconds
-	startOnlySeconds := args.StartMinutes*60 + args.StartSeconds
-	var durationOnlySeconds float64
-	if args.DurationMinutes > 0 || args.DurationSeconds > 0 {
-		durationOnlySeconds = args.DurationMinutes*60 + args.DurationSeconds
+	if args.DurationMinutes < 0 || args.DurationSeconds < 0 {
+		return 0, 0, errInvalidCut
 	}
-
-	return startOnlySeconds, durationOnlySeconds, nil
+	return checkedCut(args.StartMinutes*60+args.StartSeconds, args.DurationMinutes*60+args.DurationSeconds)
 }
 
 type Usage struct {

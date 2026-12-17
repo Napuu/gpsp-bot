@@ -28,6 +28,22 @@ Example output:
 
 Downloads video in the link and sends it as a video while deleting the original message if everything succeeds.
 
+Add a trim request before or after the link. Common English and Finnish phrases and numeric ranges work locally without an API token.
+
+| Example | Clip |
+| --- | --- |
+| `/dl <link> 2-5` | From second 2 to second 5 |
+| `/dl <link> 1:30-1:45.5` | From 1 minute 30 seconds to 1 minute 45.5 seconds |
+| `/dl <link> 2-` | From second 2 to the end |
+| `/dl <link> from 30s for 5s` | Five seconds starting at second 30 |
+| `/dl <link> ekat 2,5 sekuntia` | First 2.5 seconds |
+| `/dl vikat 15s <link>` | Last 15 seconds |
+| `/dl <link> first ten seconds` | First 10 seconds |
+| `/dl <link> -5s` or `/dl <link> last 5 seconds` | Last 5 seconds |
+| `/dl <link> last 1m30s` | Last 90 seconds |
+
+A single duration such as `5` or `5s` keeps the first five seconds. If `MISTRAL_TOKEN` is set, the bot can send more complex trim instructions to Mistral for interpretation with a 15-second timeout. If parsing or trimming fails, the bot replies with a usage hint and skips the upload.
+
 Use `PROXY_URLS` environment variable to provide list of available SOCKS5-proxies to circumvent IP-range restrictions. Videos are stored at `YTDLP_TMP_DIR` which is cleared periodically.
 
 This command requires [yt-dlp](https://github.com/yt-dlp/yt-dlp) to be available at `PATH`. For downloads to keep working, you should run `yt-dlp -U` so it is running the latest available release.

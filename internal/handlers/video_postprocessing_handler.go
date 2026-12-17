@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/google/uuid"
@@ -147,20 +148,33 @@ func isProblematicCodec(file string) bool {
 	return strings.Contains(outputStr, "vp9") || strings.Contains(outputStr, "av1")
 }
 
+func applyVideoCut(input string, cut videoCutResult) (string, error) {
+	if cut.err != nil {
+		return "", cut.err
+	}
+	output := filepath.Join(filepath.Dir(input), uuid.NewString()+".mp4")
+	err := cutVideo(input, output, cut.start, cut.duration)
+	if err == nil && !utils.IsValidVideoFile(output) {
+		err = fmt.Errorf("trim produced no video stream")
+	}
+	if err != nil {
+		os.Remove(output)
+		return "", err
+	}
+	return output, nil
+}
+
 func (u *VideoPostprocessingHandler) Execute(m *Context) {
 	slog.Debug("Entering VideoPostprocessingHandler")
-	shouldTryPostprocessing := <-m.cutVideoArgsParsed
-	if m.action == DownloadVideo {
-		if shouldTryPostprocessing {
-			startSeconds := <-m.startSeconds
-			durationSeconds := <-m.durationSeconds
-			videoID := uuid.New().String()
-			filePath := fmt.Sprintf("/tmp/%s.mp4", videoID)
-			err := cutVideo(m.finalVideoPath, filePath, startSeconds, durationSeconds)
+	if m.action == DownloadVideo && m.finalVideoPath != "" {
+		if m.videoCut != nil {
+			var err error
+			m.finalVideoPath, err = applyVideoCut(m.finalVideoPath, <-m.videoCut)
 			if err != nil {
-				panic(err)
-			} else {
-				m.finalVideoPath = filePath
+				slog.Warn("Video trim failed", "error", err)
+				m.videoCutFailed = true
+				u.next.Execute(m)
+				return
 			}
 		}
 

@@ -42,6 +42,9 @@ func (r *ConstructTextResponseHandler) Execute(m *Context) {
 	case DownloadVideo:
 		if m.shouldNagAboutOriginalMessage {
 			responseText = "Hyvä linkki..."
+			if m.videoCutFailed {
+				responseText = "Leikkaus epäonnistui. Kokeile esimerkiksi 2-5, ekat 10s tai vikat 15s."
+			}
 			m.replyToId = m.id
 			m.shouldReplyToMessage = true
 		}

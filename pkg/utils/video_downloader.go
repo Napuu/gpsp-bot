@@ -136,9 +136,9 @@ func tryDownloadWithExtractor(extractor ExtractorFunc, urlStr, filePath string, 
 	return false
 }
 
-// isValidVideoFile checks if a file is a valid video using ffprobe
+// IsValidVideoFile checks if a file is a valid video using ffprobe
 // Returns true if the file contains at least one video stream
-func isValidVideoFile(filePath string) bool {
+func IsValidVideoFile(filePath string) bool {
 	// Use ffprobe to check if file has video streams
 	// We check codec_type which outputs exactly "video", "audio", or "subtitle"
 	cmd := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", filePath)
@@ -169,7 +169,7 @@ func DownloadVideo(url string, targetSizeInMB uint64) string {
 		slog.Info(fmt.Sprintf("Using special extractor: %s", specialExtractor.Command))
 		if tryDownloadWithExtractor(specialExtractor.DownloadFunc, url, filePath, targetSizeInMB, specialExtractor.SupportsProxy) {
 			// Validate the downloaded file
-			if isValidVideoFile(filePath) {
+			if IsValidVideoFile(filePath) {
 				return filePath
 			}
 			// Remove invalid file and continue to next method
@@ -184,7 +184,7 @@ func DownloadVideo(url string, targetSizeInMB uint64) string {
 	slog.Info("Trying yt-dlp")
 	if tryDownloadWithExtractor(attemptYtDlpDownload, url, filePath, targetSizeInMB, true) {
 		// Validate the downloaded file
-		if isValidVideoFile(filePath) {
+		if IsValidVideoFile(filePath) {
 			return filePath
 		}
 		// Remove invalid file and continue to next method
@@ -197,7 +197,7 @@ func DownloadVideo(url string, targetSizeInMB uint64) string {
 	slog.Warn("yt-dlp failed, trying HTTP fallback")
 	if tryDownloadWithExtractor(attemptHTTPDownload, url, filePath, targetSizeInMB, true) {
 		// Validate the downloaded file
-		if isValidVideoFile(filePath) {
+		if IsValidVideoFile(filePath) {
 			return filePath
 		}
 		// Remove invalid file

@@ -95,9 +95,8 @@ type Context struct {
 	finalImagePath                string
 	textResponse                  string
 	sendVideoSucceeded            bool
-	startSeconds                  chan float64
-	durationSeconds               chan float64
-	cutVideoArgsParsed            chan bool
+	videoCut                      <-chan videoCutResult
+	videoCutFailed                bool
 	shouldDeleteOriginalMessage   bool
 	shouldNagAboutOriginalMessage bool
 
